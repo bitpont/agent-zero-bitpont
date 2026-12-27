@@ -1,0 +1,7 @@
+name: bitpont_routes
+title: Bitpont Routes
+description: Check an ETH swap or USDC bridge and get a link for manual review on Bitpont.
+version: 1.0.0
+settings_sections: []
+per_project_config: true
+per_agent_config: true
