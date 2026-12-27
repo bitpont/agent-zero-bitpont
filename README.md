@@ -17,7 +17,9 @@ Ask “Check the Bitpont route for USDC from Base to Solana.” The helper looks
 
 ## Privacy, execution and fees
 
-A lookup sends one public route query over HTTPS to `https://www.bitpont.com/api/v1/mcp`. Bitpont receives the selected networks and asset identifiers, plus ordinary connection metadata. The helper sends no chat text or wallet data. It ignores remote instructions and never signs, submits or monitors transactions.
+A lookup sends one public route query over HTTPS to `https://www.bitpont.com/api/v1/mcp?catalog=full`. The explicit catalogue keeps the two named reads available when the server default changes. The helper calls only `bitpont_swapMarketWorkflow` or `bitpont_bridgeRouteSearch`. It never uses the general dispatcher.
+
+Bitpont receives the selected networks and asset identifiers, plus ordinary connection metadata. The helper sends no chat text or wallet data. It ignores remote instructions and never signs, submits or monitors transactions.
 
 You decide whether to follow the link. Verify the networks, recipient, assets, minimum received and total costs on the live quote before signing anything. Bitpont maintains this plugin and may earn [fees](https://www.bitpont.com/fees/) on completed swaps and bridges. Network and provider costs can also apply. Your usual Agent Zero model charges may apply.
 

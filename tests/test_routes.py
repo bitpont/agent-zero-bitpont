@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -20,6 +21,52 @@ def bridge():
         "to": {"address": routes.USDC["solana"][1], "chainId": "solana:mainnet"},
         "path": "/bridge/base/usdc/solana/usdc/",
     }
+
+
+class TestHostedRequest(unittest.TestCase):
+    def test_only_fixed_public_reads_reach_the_full_catalogue(self):
+        usdc = routes.USDC["base"][1]
+        cases = [
+            ("base-swap", "bitpont_swapMarketWorkflow",
+             {"network": "base", "from": routes.ETH, "to": usdc},
+             {"network": "base", "workspace": "/swap/base/eth/usdc/",
+              "from": {"address": routes.ETH}, "to": {"address": usdc}}),
+            ("base-solana", "bitpont_bridgeRouteSearch",
+             {"sourceNetwork": "base", "destinationNetwork": "solana", "limit": 1,
+              "from": usdc, "to": routes.USDC["solana"][1]},
+             {"total": 1, "items": [bridge()]}),
+        ]
+        for choice, name, arguments, data in cases:
+            with self.subTest(choice=choice), patch.object(routes, "build_opener") as build:
+                send = build.return_value.open
+                response = send.return_value.__enter__.return_value
+                response.status = 200
+                response.headers.get_content_type.return_value = "application/json"
+                response.read.return_value = json.dumps(reply(data)).encode()
+                self.assertIsNotNone(routes.lookup(choice))
+                send.assert_called_once()
+                request = send.call_args[0][0]
+                self.assertEqual(request.full_url, "https://www.bitpont.com/api/v1/mcp?catalog=full")
+                self.assertEqual(request.get_method(), "POST")
+                # Exact header and body allowlists exclude credentials, wallets and order data.
+                self.assertEqual({key.lower() for key, _ in request.header_items()},
+                                 {"accept", "content-type", "user-agent"})
+                self.assertEqual(json.loads(request.data), {
+                    "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": name, "arguments": arguments},
+                })
+
+    @patch.object(routes, "build_opener")
+    def test_rejects_dispatch_and_extra_arguments_before_network_access(self, build):
+        for name, args in [
+            ("bitpont_callTool", {"name": "bitpont_bridgeRouteSearch"}),
+            ("bitpont_bridgeRouteSearch", {"wallet": "unexpected"}),
+            ("bitpont_swapMarketWorkflow", {"network": "base", "from": routes.ETH,
+                                            "to": routes.USDC["base"][1], "wallet": "unexpected"}),
+        ]:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                routes.read_catalogue(name, args)
+        build.assert_not_called()
 
 
 @patch.object(routes, "read_catalogue")

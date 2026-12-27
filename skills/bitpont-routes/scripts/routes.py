@@ -4,7 +4,11 @@ import json
 from http.client import HTTPException
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-ENDPOINT = "https://www.bitpont.com/api/v1/mcp"
+ENDPOINT = "https://www.bitpont.com/api/v1/mcp?catalog=full"
+READ_FIELDS = {
+    "bitpont_swapMarketWorkflow": {"network", "from", "to"},
+    "bitpont_bridgeRouteSearch": {"sourceNetwork", "destinationNetwork", "from", "to", "limit"},
+}
 ETH = "0x" + "0" * 40
 # Network slug -> (Bitpont network ID, native USDC contract or mint).
 USDC = {
@@ -30,6 +34,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def read_catalogue(name, arguments):
+    if name not in READ_FIELDS or set(arguments) != READ_FIELDS[name]:
+        raise ValueError("Unsupported route query")
     payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": arguments}}
     req = Request(ENDPOINT, data=json.dumps(payload).encode(), headers={
